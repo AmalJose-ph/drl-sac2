@@ -1,0 +1,43 @@
+| Model Component                  | Why It Is Included in the Proposed Model                                                         | Literature Support                           | How It Strengthens the Work                                                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Two-RC ECM                       | Models battery terminal voltage using ohmic resistance and two polarization branches.            | Huria et al. [1], Plett [2]                  | Provides a standard, accepted electrical battery model for fast-charging simulation.                     |
+| SOC-dependent R/C parameters     | Battery resistance and capacitance vary with SOC, so lookup tables are used.                     | Huria et al. [1]                             | Makes the ECM more realistic than using fixed resistance and capacitance values.                         |
+| Temperature-dependent resistance | Internal resistance changes with cell temperature.                                               | Huria et al. [1]                             | Couples electrical and thermal behavior, allowing current decisions to affect voltage and heat.          |
+| Coulomb-counting SOC update      | SOC is updated based on charging current, time step, and nominal capacity.                       | Plett [2]                                    | Gives a simple and standard method for tracking battery charge state during simulation.                  |
+| Heat generation model            | Charging current produces heat mainly through internal resistance.                               | Bernardi et al. [3]                          | Links electrical current to thermal rise using a physics-based energy balance.                           |
+| Single-node thermal baseline     | The original model uses one lumped cell temperature, T_cell.                                     | Lin et al. [6]                               | Acceptable as a first-order thermal model, but limited for fast-charging safety studies.                 |
+| Dual-node thermal upgrade        | Replaces T_cell with T_core and T_surface.                                                       | Huang et al. [10], Surya et al. [11]         | Improves thermal realism by separating internal battery temperature from measurable surface temperature. |
+| Core temperature, T_core         | Represents internal battery temperature where heat generation and degradation are more critical. | Surya et al. [11]                            | Allows the controller to observe hidden internal thermal stress during fast charging.                    |
+| Surface temperature, T_surface   | Represents outer battery temperature exposed to cooling/ambient conditions.                      | Huang et al. [10], Surya et al. [11]         | Enables surface cooling and sensor-like temperature behavior to be modeled.                              |
+| Ambient temperature, T_ambient   | Acts as an external disturbance affecting cooling.                                               | Huang et al. [10]                            | Allows cold, room, and hot charging scenarios to be tested.                                              |
+| Arrhenius Qfade model            | Models degradation as a temperature-accelerated cumulative fade proxy.                           | Ramadass et al. [4], Wang et al. [7]         | Adds aging awareness without requiring a full electrochemical degradation model.                         |
+| SOH from Qfade                   | Converts cumulative degradation into a health indicator.                                         | Ramadass et al. [4], Wang et al. [7]         | Makes the RL environment health-aware, not just SOC/temperature-aware.                                   |
+| LFP OCV-SOC behavior             | LFP cells have a relatively flat OCV-SOC curve.                                                  | Bloom et al. [8], Mousavi & Nikdel [5]       | Justifies the selected OCV lookup behavior and LFP parameter assumptions.                                |
+| 106s2p pack scaling              | Scales one representative cell to EV pack level using series/parallel assumptions.               | Huria et al. [1], Plett [2]                  | Allows EVCS-level voltage, current, and power estimation while keeping the model computationally light.  |
+| HPPC validation                  | Uses pulse-response behavior to check R0 jump, RC transient, and voltage relaxation.             | Idaho National Laboratory HPPC procedure [9] | Provides a standard validation framework for ECM behavior and future parameter identification.           |
+| DRL-ready stateless design       | The model is written as x_next = f(x_prev, I_charger, T_ambient).                                | Plett [2] and RL environment requirement     | Preserves the Markov property and allows Python/SAC to control the charging process step by step.        |
+
+
+**References**
+
+[1] T. Huria, M. Ceraolo, J. Gazzarri, and R. Jackey, “High Fidelity Electrical Model with Thermal Dependence for Characterization and Simulation of High Power Lithium Battery Cells,” 2012 IEEE International Electric Vehicle Conference (IEVC), 2012. Platform: IEEE Xplore.
+
+[2] G. L. Plett, Battery Management Systems, Volume I: Battery Modeling, Artech House, 2015. Platform: Artech House.
+
+[3] D. Bernardi, E. Pawlikowski, and J. Newman, “A General Energy Balance for Battery Systems,” Journal of The Electrochemical Society, 1985. Platform: The Electrochemical Society / ECS.
+
+[4] P. Ramadass, B. Haran, P. M. Gomadam, R. White, and B. N. Popov, “Development of First Principles Capacity Fade Model for Li-Ion Cells,” Journal of The Electrochemical Society, 2004. Platform: The Electrochemical Society / ECS.
+
+[5] S. M. Mousavi G. and M. Nikdel, “Various Battery Models for Various Simulation Studies and Applications,” Renewable and Sustainable Energy Reviews, 2014. Platform: Elsevier / ScienceDirect.
+
+[6] X. Lin, H. E. Perez, S. Mohan, J. B. Siegel, A. G. Stefanopoulou, Y. Ding, and M. P. Castanier, “A Lumped-Parameter Electro-Thermal Model for Cylindrical Batteries,” Journal of Power Sources, 2014. Platform: Elsevier / ScienceDirect.
+
+[7] J. Wang, P. Liu, J. Hicks-Garner, E. Sherman, S. Soukiazian, M. Verbrugge, H. Tataria, J. Musser, and P. Finamore, “Cycle-Life Model for Graphite-LiFePO₄ Cells,” Journal of Power Sources, 2011. Platform: Elsevier / ScienceDirect.
+
+[8] I. Bloom, B. W. Cole, J. J. Sohn, S. A. Jones, E. G. Polzin, V. S. Battaglia, G. L. Henriksen, C. Motloch, R. Richardson, T. Unkelhaeuser, D. Ingersoll, and H. L. Case, “An Accelerated Calendar and Cycle Life Study of Li-Ion Cells,” Journal of Power Sources, 2001. Platform: Elsevier / ScienceDirect.
+
+[9] J. R. Belt, “Battery Test Manual for Plug-In Hybrid Electric Vehicles,” Idaho National Laboratory Report INL/EXT-07-12536, 2010. Platform: Idaho National Laboratory / U.S. Department of Energy.
+
+[10] B. Huang, M. Hu, L. Chen, G. Jin, S. Liao, C. Fu, D. Wang, and K. Cao, “A Novel Electro-Thermal Model of Lithium-Ion Batteries Using Power as the Input,” Electronics, 2021. Platform: MDPI.
+
+[11] S. Surya, A. Samanta, V. Marcis, and S. Williamson, “Hybrid Electrical Circuit Model and Deep Learning-Based Core Temperature Estimation of Lithium-Ion Battery Cell,” IEEE Transactions on Transportation Electrification, 2022. Platform: IEEE Xplore.

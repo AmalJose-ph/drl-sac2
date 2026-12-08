@@ -1,0 +1,64 @@
+==============================================================================
+ABLATION (Task 4) -- COMBINED VERDICT ACROSS ALL 3 AMBIENT TIERS
+rule+SAC vs rule+flat-current (const100A, const200A), identical
+tariff_current_cap deferral rule for all three. seeds=[11,1234,2025,7,99],
+hours=[0,2,4,6,8,10,12,14,16,18,20,22]. Per-tier detail in
+results/ablation_43.txt, results/ablation_24.txt, results/ablation_4.txt.
+==============================================================================
+
+TIER 43C (hot): Mixed, per the per-hour table. At every reachable-expensive
+hour (2,4,6,8,10,12,14), rule_sac peakT=47.4C sits strictly BETWEEN
+rule_const100 (peakT=45.5C, cost matched within 0.1-0.4%) and rule_const200
+(peakT=48.9C, cost matched within 2.6-3.1%). rule_sac LOSES to const100
+(higher peakT) and WINS vs const200 (lower peakT) at every single reachable
+hour, with no exception.
+
+TIER 24C (mild): Identical pattern. rule_sac peakT=32.1-32.2C sits strictly
+between const100 (28.9C) and const200 (33.0C). LOSES to const100, WINS vs
+const200, at every reachable hour, no exception.
+
+TIER 4C (cold): No differentiation at all. Cold-ambient current derating
+caps all three policies to ~80-84A regardless of intended current (rule_sac,
+const100, and const200 all converge to within 0.1A of each other once the
+cap binds). peakT differs by <=0.1C across all three at every reachable
+hour -- a genuine TIE, not a win or a loss. Verdict line for this tier
+correctly reports "does NOT beat".
+
+------------------------------------------------------------------------------
+MECHANISTIC READ (consistent across all 3 tiers, all 21 reachable-hour
+comparisons -- this is the honest explanation for the "mixed" pattern, not
+a coincidence)
+------------------------------------------------------------------------------
+In this thermal model, peak core temperature is monotonically increasing in
+average charge current. At tiers 43C/24C, rule_sac's own average current
+during the unclipped charge phase (140-152A) sits BETWEEN const100 (100A)
+and const200 (200A) -- so its peakT necessarily lands between theirs too.
+This is arithmetic, not learned thermal shaping: a flat current fixed at
+~145A under the SAME cap would land in the same place. The "WIN vs
+const200" result is an artifact of const200 running at a higher current
+than rule_sac chooses to run at, not evidence of rule_sac doing something
+smarter with the SAME average current. At tier 4C, the ambient-derated
+current ceiling binds for all three policies, erasing the comparison
+entirely.
+
+SIGNAL-2 (whole-episode current modulation by start-hour, the original
+diffI=+93.7A finding) survives under the SAME rule for both flat-current
+baselines at all three tiers too -- confirming, as already found in the
+tier-43 first pass, that the cheap/expensive timing modulation is the
+deferral RULE's doing, not the SAC's. The SAC's only possible marginal
+contribution is exactly where its average current happens to fall once
+charging is allowed, not active temperature-aware shaping within the
+charge phase.
+
+==============================================================================
+FINAL VERDICT (all 3 tiers) -- reported plainly
+==============================================================================
+Do NOT claim that rule+SAC has a thermal-shaping advantage over
+rule+flat-current. At matched cost, rule_sac's peak temperature is bounded
+by where its average current happens to fall between two flat baselines
+(hot/mild tiers), or is indistinguishable from flat current entirely once
+ambient-driven current derating clips every policy to the same ceiling
+(cold tier). Under this deferral rule, the SAC's marginal contribution, if
+any, is in the average current level it selects -- not in any
+temperature-aware modulation within the charge phase. This holds
+identically across all three ambient conditions tested.

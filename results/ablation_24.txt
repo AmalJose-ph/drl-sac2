@@ -1,0 +1,82 @@
+==============================================================================
+ABLATION: rule+SAC vs rule+flat-current, ambient_tier=24C, seeds=[11, 1234, 2025, 7, 99]
+==============================================================================
+
+Reachable-expensive hours (rule_sac pct_cheap_E >= 50.0%): [2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0]
+
+  hourpolicy          cost(Rs)  peakT(C) pct_cheap%  I_cheap    I_exp
+     0rule_sac          118.70      31.5        0.0      nan    133.8
+     0rule_const100     116.04      28.9        0.0      nan    100.0
+     0rule_const200     121.80      33.0        0.0      nan    169.6
+     2rule_sac           63.73      32.1      100.0    142.0      0.0
+     2rule_const100      62.48      28.9      100.0     95.2      0.0
+     2rule_const200      65.59      33.0      100.0    156.5      0.0
+     4rule_sac           63.73      32.1      100.0    142.0      0.0
+     4rule_const100      62.48      28.9      100.0     95.2      0.0
+     4rule_const200      65.59      33.0      100.0    156.5      0.0
+     6rule_sac           63.73      32.1      100.0    142.0      0.0
+     6rule_const100      62.48      28.9      100.0     95.2      0.0
+     6rule_const200      65.59      33.0      100.0    156.5      0.0
+     8rule_sac           63.73      32.1      100.0    142.0      0.0
+     8rule_const100      62.48      28.9      100.0     95.2      0.0
+     8rule_const200      65.59      33.0      100.0    156.5      0.0
+    10rule_sac           63.35      32.2      100.0    152.0      nan
+    10rule_const100      62.48      28.9      100.0    100.0      nan
+    10rule_const200      65.59      33.0      100.0    169.6      nan
+    12rule_sac           63.35      32.2      100.0    152.0      nan
+    12rule_const100      62.48      28.9      100.0    100.0      nan
+    12rule_const200      65.59      33.0      100.0    169.6      nan
+    14rule_sac           63.35      32.2      100.0    152.0      nan
+    14rule_const100      62.48      28.9      100.0    100.0      nan
+    14rule_const200      65.59      33.0      100.0    169.6      nan
+    16rule_sac          118.70      31.5        0.0      nan    133.8
+    16rule_const100     116.04      28.9        0.0      nan    100.0
+    16rule_const200     121.80      33.0        0.0      nan    169.6
+    18rule_sac          118.70      31.5        0.0      nan    133.8
+    18rule_const100     116.04      28.9        0.0      nan    100.0
+    18rule_const200     121.80      33.0        0.0      nan    169.6
+    20rule_sac          118.70      31.5        0.0      nan    133.8
+    20rule_const100     116.04      28.9        0.0      nan    100.0
+    20rule_const200     121.80      33.0        0.0      nan    169.6
+    22rule_sac          118.70      31.5        0.0      nan    133.8
+    22rule_const100     116.04      28.9        0.0      nan    100.0
+    22rule_const200     121.80      33.0        0.0      nan    169.6
+
+------------------------------------------------------------------------------
+AT MATCHED COST, DOES rule+SAC WIN ON THERMAL MARGIN / peakT?
+------------------------------------------------------------------------------
+  hour=   2  rule_sac cost=Rs  63.73 peakT= 32.1C  vs  rule_const100 cost=Rs  62.48 peakT= 28.9C  (cost gap  2.0%, MATCHED) -> LOSE (higher peakT)
+  hour=   2  rule_sac cost=Rs  63.73 peakT= 32.1C  vs  rule_const200 cost=Rs  65.59 peakT= 33.0C  (cost gap  2.8%, MATCHED) -> WIN (lower peakT)
+  hour=   4  rule_sac cost=Rs  63.73 peakT= 32.1C  vs  rule_const100 cost=Rs  62.48 peakT= 28.9C  (cost gap  2.0%, MATCHED) -> LOSE (higher peakT)
+  hour=   4  rule_sac cost=Rs  63.73 peakT= 32.1C  vs  rule_const200 cost=Rs  65.59 peakT= 33.0C  (cost gap  2.8%, MATCHED) -> WIN (lower peakT)
+  hour=   6  rule_sac cost=Rs  63.73 peakT= 32.1C  vs  rule_const100 cost=Rs  62.48 peakT= 28.9C  (cost gap  2.0%, MATCHED) -> LOSE (higher peakT)
+  hour=   6  rule_sac cost=Rs  63.73 peakT= 32.1C  vs  rule_const200 cost=Rs  65.59 peakT= 33.0C  (cost gap  2.8%, MATCHED) -> WIN (lower peakT)
+  hour=   8  rule_sac cost=Rs  63.73 peakT= 32.1C  vs  rule_const100 cost=Rs  62.48 peakT= 28.9C  (cost gap  2.0%, MATCHED) -> LOSE (higher peakT)
+  hour=   8  rule_sac cost=Rs  63.73 peakT= 32.1C  vs  rule_const200 cost=Rs  65.59 peakT= 33.0C  (cost gap  2.8%, MATCHED) -> WIN (lower peakT)
+  hour=  10  rule_sac cost=Rs  63.35 peakT= 32.2C  vs  rule_const100 cost=Rs  62.48 peakT= 28.9C  (cost gap  1.4%, MATCHED) -> LOSE (higher peakT)
+  hour=  10  rule_sac cost=Rs  63.35 peakT= 32.2C  vs  rule_const200 cost=Rs  65.59 peakT= 33.0C  (cost gap  3.4%, MATCHED) -> WIN (lower peakT)
+  hour=  12  rule_sac cost=Rs  63.35 peakT= 32.2C  vs  rule_const100 cost=Rs  62.48 peakT= 28.9C  (cost gap  1.4%, MATCHED) -> LOSE (higher peakT)
+  hour=  12  rule_sac cost=Rs  63.35 peakT= 32.2C  vs  rule_const200 cost=Rs  65.59 peakT= 33.0C  (cost gap  3.4%, MATCHED) -> WIN (lower peakT)
+  hour=  14  rule_sac cost=Rs  63.35 peakT= 32.2C  vs  rule_const100 cost=Rs  62.48 peakT= 28.9C  (cost gap  1.4%, MATCHED) -> LOSE (higher peakT)
+  hour=  14  rule_sac cost=Rs  63.35 peakT= 32.2C  vs  rule_const200 cost=Rs  65.59 peakT= 33.0C  (cost gap  3.4%, MATCHED) -> WIN (lower peakT)
+
+------------------------------------------------------------------------------
+SIGNAL-2 SURVIVAL: does the ORIGINAL signal-2 modulation persist for rule+flat too?
+------------------------------------------------------------------------------
+(Replicates the original definition EXACTLY: avg_i_overall (whole-episode mean
+ current), grouped by whether the episode's START hour itself is in the solar
+ window (cheap-start) or not (expensive-start) -- NOT the reachable/unreachable
+ split above, and NOT the within-regime i_cheap/i_exp rates in the table above.
+ This is what originally measured hybrid diffI=+93.7A; checking if a flat-current
+ policy under the SAME cap shows the same modulation, i.e. whether it's the rule's
+ doing or the SAC's. If yes, the SAC's only possible edge is thermal/efficiency
+ shaping WITHIN the unclipped charge phase, not the modulation itself.)
+  cheap-start hours=[10.0, 12.0, 14.0]   expensive-start hours=[0.0, 2.0, 4.0, 6.0, 8.0, 16.0, 18.0, 20.0, 22.0]
+  rule_sac       I@cheap-start-h=  152.0  I@exp-start-h=   79.7  diffI=  +72.3
+  rule_const100  I@cheap-start-h=  100.0  I@exp-start-h=   60.6  diffI=  +39.4
+  rule_const200  I@cheap-start-h=  169.6  I@exp-start-h=   99.8  diffI=  +69.8
+
+==============================================================================
+VERDICT (Task 4) -- reported plainly, win or not
+==============================================================================
+Mixed result: rule+SAC wins on peak temperature at some reachable-expensive hours and loses at others. Report the per-hour table above, not a single verdict.

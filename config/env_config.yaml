@@ -1,0 +1,122 @@
+# =============================================================
+# env_config.yaml -- EVCS-DRL environment configuration
+# Every value here is consistent with matlab/evcs_params.m (the validated
+# physics core). If you change a value in evcs_params.m, update the
+# matching value here too -- they are NOT auto-synced.
+# Amal Joseph & Benat Shaji | CUSAT 2026
+# =============================================================
+
+matlab:
+  # Path to the folder containing the upgraded .m files (battery_step_fn.m,
+  # pack_step_fn.m, evcs_params.m). Point this at the project's matlab/ folder.
+  # Use an ABSOLUTE path to be safe; or the loader resolves it relative to the
+  # project root if you give a relative one like "matlab".
+  model_path: "C:\\D Folder\\Research work\\pro\\drl-sac2\\matlab"
+  model_name: "EVCS_Battery_2RC"
+  backend: "function"          # "function" (fast, default) or "simulink" (validation)
+
+paths:
+  # NASA .mat files directory (relative to project root, or absolute).
+  # Put B0005.mat, B0031.mat, B0049.mat (etc.) here before training.
+  nasa_data_dir: "data/nasa/extracted"
+
+simulation:
+  episode_steps: 3600          # number of CONTROL steps per episode (3600 @ dt_seconds=1 = 1hr)
+  dt_seconds: 1.0               # wall-clock seconds per CONTROL step / env.step() / reward call.
+                                  # FAST-CHARGE MODE (default): 1.0s, matches P.Ts 1:1 -- unchanged
+                                  # behaviour. LONG-HORIZON MODE: set higher (e.g. 60.0 for a 1-min
+                                  # control step) to span hours without an explosion in step count;
+                                  # evcs_env.py then holds the action for (dt_seconds/physics_dt_seconds)
+                                  # consecutive physics calls per step() (zero-order hold), so the
+                                  # frozen .m core still only ever integrates at physics_dt_seconds.
+                                  # e.g. an 8h plug-in window = episode_steps 480 @ dt_seconds 60.
+  physics_dt_seconds: 1.0       # the MATLAB forward-Euler integration step (matches P.Ts in
+                                  # evcs_params.m exactly) -- NOT a tunable physics parameter, just
+                                  # documents the frozen .m core's step size. Leave at 1.0.
+  # Ambient tier control (NASA degC): null = random across all loaded tiers
+  # (4/24/43); set to 4, 24, or 43 to FORCE that tier. Use 43 for the thermal-
+  # stress experiment where the 50C limit binds and intelligent control beats
+  # constant-current; 24 for the mild regime; null for mixed-condition training.
+  ambient_tier: 43
+
+battery:
+  # ---- SOC bounds and target (matches evcs_params.m P.SOC_min/max/init) ----
+  soc_min: 0.05
+  soc_max: 1.00
+  soc_init: 0.20
+  soc_target: 0.90             # episode terminates successfully at this SOC
+
+  # ---- thermal bounds (matches P.T_core/T_surface init / T_cell_max) ----
+  tcell_init: 298.15           # [K] 25 degC (legacy alias / fallback)
+  tcore_init: 298.15           # [K] 25 degC initial CORE temperature
+  tsurface_init: 298.15        # [K] 25 degC initial SURFACE temperature
+  tcell_min: 263.15            # [K] -10 degC, observation-space floor (applies to both nodes)
+  tcell_max: 323.15            # [K] 50 degC hard thermal limit (P.T_cell_max), keyed on T_core
+  tcell_warn: 318.15           # [K] 45 degC soft warning (P.T_cell_warn); thermal penalty starts here
+
+  # ---- ambient bounds (covers the 3 real NASA PCoE tiers: 4/24/43 degC, ----
+  # ---- plus margin; matches the range exercised in run_validation_plots.m)
+  tambient_min: 263.15         # [K] -10 degC margin below the coldest NASA tier (4 degC)
+  tambient_max: 323.15         # [K] 50 degC margin above the hottest NASA tier (43 degC)
+
+  # ---- terminal voltage bounds, CELL-level (used to derive V_pack bounds ----
+  # ---- in evcs_env.py: V_pack = Ns * V_cell). Matches the OCV_V table range
+  # ---- in evcs_params.m (2.80V to 3.60V at the SOC breakpoints) plus IR-drop
+  # ---- and RC-polarisation headroom observed in the HPPC pulse test.
+  vcell_min: 2.70               # [V] below the lowest OCV breakpoint, safety margin
+  vcell_max: 3.80               # [V] above the highest observed loaded voltage (~3.8V cold/HPPC peak)
+
+  # ---- derived-quantity observation bounds (R_internal, Q_gen, Q_fade) ----
+  # R_internal: SOC-table range [0.0012, 0.0020] ohm, scaled by the Arrhenius
+  # temperature factor (~2.5x at 4 degC cold tier, see evcs_params.m sec 3b)
+  rinternal_min: 0.0005         # [ohm] floor (hot-tier resistance can drop below the room-temp table)
+  rinternal_max: 0.0060         # [ohm] ceiling (cold-tier resistance can exceed the room-temp table)
+
+  # Q_gen = I^2 * R0; with I up to 100A (cell-level) and R up to ~0.006 ohm cold:
+  qgen_min: 0.0
+  qgen_max: 60.0                 # [W] generous ceiling (100A^2 * 0.006 ohm = 60W upper bound)
+
+  # Q_fade: cumulative Arrhenius fade proxy, unbounded in principle but
+  # bounded here for normalisation purposes based on a full-episode estimate
+  qfade_min: 0.0
+  qfade_max: 1.0                 # [-] normalisation ceiling; revisit if longer episodes are used
+
+  # ---- SOH proxy bounds (1 - Qfade/Qfade_EOL, clamped [0,1] in battery_step_fn) ----
+  # Within a single episode SOH stays very close to 1.0 (degradation is slow);
+  # the floor gives the normaliser a sensible range without saturating.
+  soh_min: 0.80                  # [-] floor (cell well past EOL would be <0.8; episode-internal stays ~1)
+  soh_max: 1.00                  # [-] fresh cell
+
+  ptariff_min: 0.0               # [Rs/kWh] normalisation floor placeholder (env normalises 0-1 anyway)
+  ptariff_max: 10.0              # [Rs/kWh] above the KSERC non-solar rate (~9.3 Rs/kWh) for headroom
+
+pack:
+  # Matches evcs_params.m P.pack exactly (106S2P, ~350V/80Ah/70kW, DC fast-charging framing)
+  Ns: 106
+  Np: 2
+  I_pack_max: 200.0             # [A] = Np * I_charge_max(cell) = 2 * 100
+  P_pack_max_kW: 71.57          # [kW] V_pack_nom * I_pack_max / 1000 (see evcs_params.m comments;
+                                  # actual loaded power can exceed the flat-OCV nominal estimate)
+  P_target_kW: 50.0             # [kW] nominal EVCS charger rating (headroom above this is intentional)
+  Q_pack_Ah: 80.0                # [Ah] = Np * Q_nom_Ah, mirrors evcs_params.m P.pack.Q_pack_Ah
+                                  # (Q_nom_Ah=40.0 "DEPLOYMENT CELL" x Np=2). Used by utils/tariff_rule.py
+                                  # for a Coulomb-counting ETA (dSOC/dt = eta_c*I/Q_nom_As is exactly
+                                  # linear in current and SOC-independent in this model, so this is
+                                  # exact, not a rough estimate). Keep in sync if Q_nom_Ah changes.
+
+reward:
+  weights:
+    speed: 1.0
+    thermal: 1.0
+    tariff: 0.45
+    degradation: 0.5
+  shaping:
+    speed_scale: 300.0
+    success_bonus: 200.0
+    runaway_penalty: 200.0
+    thermal_scale: 10.0
+    tariff_scale: 1.0
+    degradation_scale: 200.0
+    milestones: [0.5, 0.7, 0.9]
+    milestone_bonus: 10.0
+    soc_miss_scale: 800.0

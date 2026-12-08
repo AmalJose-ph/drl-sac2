@@ -1,0 +1,39 @@
+==============================================================================
+SIGNIFICANCE TEST -- hybrid vs learned cost, ambient_tier=43C
+Source: results/sweep_43.csv  (seeds=['11', '1234', '2025', '7', '99'], n_seeds=5)
+==============================================================================
+
+Reachable expensive-start hours identified from the data (learned pct_cheap_E <= 5.0%, hybrid pct_cheap_E >= 50.0%):
+  [2.0, 4.0, 6.0, 8.0]
+
+Paired sample: 20 (seed, hour) pairs (5 seeds x 4 reachable hours).
+  learned cost: [115.51, 115.51, 115.51, 115.51, 115.51, 115.51, 115.51, 115.51, 115.51, 115.51, 115.51, 115.51, 115.51, 115.51, 115.51, 115.51, 115.51, 115.51, 115.51, 115.51]
+  hybrid  cost: [60.77, 60.77, 60.77, 60.77, 60.77, 60.77, 60.77, 60.77, 60.77, 60.77, 60.77, 60.77, 60.77, 60.77, 60.77, 60.77, 60.77, 60.77, 60.77, 60.77]
+  diffs (learned - hybrid): [54.74, 54.74, 54.74, 54.74, 54.74, 54.74, 54.74, 54.74, 54.74, 54.74, 54.74, 54.74, 54.74, 54.74, 54.74, 54.74, 54.74, 54.74, 54.74, 54.74]
+
+Mean saving = Rs +54.74  (+47.4% of learned's cost)
+
+------------------------------------------------------------------------------
+ZERO VARIANCE ACROSS SEEDS -- this is the EXPECTED, REPORTED result, not
+a bug (see run_hybrid_eval.py's SEED-VARIANCE CHECK section for the same
+finding at the per-metric level). Every policy here is a deterministic
+function of a FORCED start_hour, and this ambient tier has exactly one
+NASA battery loaded, so --seed has no effect once those are forced.
+A Wilcoxon signed-rank p-value or a bootstrap CI computed on these
+20 IDENTICAL-VALUED pairs would be a mathematical artifact (p->0
+for ANY nonzero difference, regardless of whether it's real or noise --
+there is no sampling variability for the test to be testing against).
+So: NOT reporting a p-value or a CI with nonzero width here. The
+Rs +54.74 (+47.4%) saving is an EXACT, deterministic
+quantity for this model/scenario/seed-set -- not a statistical estimate.
+A genuine significance test would need real stochasticity (e.g. multiple
+NASA batteries per tier, a stochastic policy, or randomized physics noise)
+which this pipeline does not currently have.
+
+Null check at the 8 hour(s) NOT identified as reachable-expensive ([0.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0]):
+  mean saving = Rs +0.00  (expected ~0 -- no opportunity exists there to recover)
+
+==============================================================================
+SCOPED CLAIM (do not generalize beyond this)
+==============================================================================
+At ambient_tier=43C, the hybrid controller recovers Rs +54.74 (+47.4%) versus the raw learned (frozen Stage-B SAC) policy, EXACTLY and deterministically, at the 4 start hour(s) identified as solar-reachable-and-expensive ([2.0, 4.0, 6.0, 8.0]). This is a point measurement on this model/config, not a statistical estimate over a random population -- no seed-to-seed variability exists in this pipeline to estimate a confidence interval from.

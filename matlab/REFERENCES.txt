@@ -1,0 +1,7 @@
+References 
+1. Huria, Ceraolo, Gazzarri & Jackey, IEEE IEVC, 2012 - Two-RC topology, SOC-dependent tables, T-dependent R. 
+2. Plett, Battery Management Systems Vol. I, Artech House, 2015 - ZOH discretisation, Coulomb counting. 
+3. Bernardi, Pawlikowski & Newman, J. Electrochem. Soc., 1985 - Thermal energy balance. 
+4. Ramadass, Haran, White & Popov, J. Electrochem. Soc., 2004 - Arrhenius fade proxy, Ea/R = 4800 K. 
+5. Mousavi & Nikdel, Renew. Sustain. Energy Rev., 2014 - LFP η_c, parameter ranges. 6. Lin et al., J. Power Sources, 2014 - Single-mass thermal validation for LFP. 7. Wang et al., J. Power Sources, 2011 - Temperature-accelerated LFP aging. 8. Bloom et al., J. Power Sources, 2001 - LFP OCV plateau, T-insensitive η_c. 
+9. Idaho National Laboratory, INL/EXT-07-12536, 2010 - HPPC test procedure (parameter identification).

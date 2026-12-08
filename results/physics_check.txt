@@ -1,0 +1,6 @@
+PASS: tests/test_tariff_rule.py exits 0 (7 unit tests incl. exact ETA-boundary arithmetic): 7/7 passed
+PASS: Q_pack_Ah applies Np exactly once: 80.0 == Np(2) * Q_nom_Ah_cell(40.0) = 80.0
+PASS: ETA via pack-Ah/pack-A (0.1600h) == ETA via cell-Ah/cell-A (0.1600h): Np cancels (not double-applied)
+PASS: E(kWh) observed [12.44, 12.16, 12.14, 12.49, 11.92, 12.03] within [11.19,13.43] kWh (flat-OCV estimate 11.19 kWh + 0-20% IR-drop premium)
+PASS: Ah delivered: hybrid=32.025Ah (final_soc=0.9003) vs bang-bang reference=32.010Ah (final_soc=0.9001), diff=0.05% (assert <=1%)
+PASS: Cost comparison hybrid=Rs60.77 vs bang-bang reference=Rs62.40 is HONEST to compare (Ah matched within 1%)

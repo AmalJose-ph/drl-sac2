@@ -1,0 +1,298 @@
+#!/usr/bin/env python3
+# =============================================================
+# plot_current_vs_tod.py -- Charging current vs Time-of-Day comparison
+# for all 5 policies, with KSERC tariff shading.
+# Amal Joseph & Benat Shaji | CUSAT 2026
+#
+# TWO MODES:
+#   (A) --real-data <dir>   : reads traj_<policy>.csv files produced by
+#                             evaluate.py --save-traj <dir>  [RECOMMENDED]
+#   (B) no flag             : uses analytical approximations (no simulator needed)
+#
+# USAGE:
+#   # Real data (after running evaluate.py --save-traj trajectories/):
+#   python plot_current_vs_tod.py --real-data trajectories/
+#
+#   # Analytical approximation (no model needed):
+#   python plot_current_vs_tod.py
+#
+# DEPS: pip install matplotlib numpy --break-system-packages
+# =============================================================
+
+import argparse
+import os
+import csv
+import numpy as np
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
+
+# =============================================================
+# KSERC LT-7 EV Tariff Schedule
+#   Off-peak  : 22:00 - 06:00  -->  4.50 Rs/kWh
+#   Normal    : 06:00 - 18:00  -->  6.50 Rs/kWh
+#   Peak      : 18:00 - 22:00  -->  9.30 Rs/kWh
+# =============================================================
+TARIFF_BANDS = [
+    (0,  6,  4.50, "#e8f5e9"),
+    (6,  18, 6.50, "#fff9c4"),
+    (18, 22, 9.30, "#ffebee"),
+    (22, 24, 4.50, "#e8f5e9"),
+]
+
+def tariff_at(hr):
+    h = hr % 24
+    if h < 6 or h >= 22:
+        return 4.50
+    elif h < 18:
+        return 6.50
+    else:
+        return 9.30
+
+# =============================================================
+# SIMULATION PARAMETERS (from env_config.yaml)
+# =============================================================
+I_PACK_MAX   = 200.0
+I_PACK_MIN   = 0.0
+DT           = 1.0        # s
+EP_STEPS     = 1200
+SOC_INIT     = 0.50
+SOC_TARGET   = 0.90
+T_WARN_C     = 45.0
+T_MAX_C      = 50.0
+T_AMBIENT_C  = 43.0
+Q_PACK_AH    = 200.0
+SESSION_START_HR = 17.5   # 17:30 -- enters peak tariff window at step 1800
+
+# =============================================================
+# LOAD REAL CSV TRAJECTORIES
+# =============================================================
+POLICY_CSV_NAMES = {
+    "DRL (Stage B)":  "traj_learned.csv",
+    "const 200A":     "traj_const_200A.csv",
+    "const 100A":     "traj_const_100A.csv",
+    "CC-CV":          "traj_cc_cv.csv",
+    "rule-based":     "traj_rule_based.csv",
+}
+
+def load_real_data(data_dir):
+    """Load step-level CSVs produced by evaluate.py --save-traj."""
+    loaded = {}
+    for label, fname in POLICY_CSV_NAMES.items():
+        fpath = os.path.join(data_dir, fname)
+        if not os.path.exists(fpath):
+            print(f"[warn] missing {fpath} -- will use analytical fallback for {label}")
+            continue
+        tod, cur, soc_arr, tc_arr = [], [], [], []
+        with open(fpath, newline="") as f:
+            for row in csv.DictReader(f):
+                tod.append(float(row["time_of_day_hr"]))
+                cur.append(float(row["i_pack_A"]))
+                soc_arr.append(float(row["soc"]))
+                tc_arr.append(float(row["t_core_C"]))
+        loaded[label] = (np.array(tod), np.array(cur),
+                         np.array(soc_arr), np.array(tc_arr))
+        print(f"[load] {label}: {len(tod)} steps, "
+              f"start={tod[0]:.2f}h, end={tod[-1]:.2f}h, "
+              f"max_I={max(cur):.1f}A, peak_T={max(tc_arr):.1f}C")
+    return loaded
+
+# =============================================================
+# ANALYTICAL FALLBACK MODELS
+# =============================================================
+def _simulate(label, cur_fn):
+    soc = SOC_INIT
+    t_c = T_AMBIENT_C + 2.0
+    tod, cur, soc_t, tc_t = [], [], [], []
+    alpha, beta = 0.00018, 0.004
+    done = False
+    state = {}
+    for k in range(EP_STEPS):
+        hr = (SESSION_START_HR + k * DT / 3600.0) % 24.0
+        I, done, state = cur_fn(k, soc, t_c, hr, done, state)
+        dsoc = I * DT / (Q_PACK_AH * 3600.0)
+        soc = min(soc + dsoc, 1.0)
+        t_c = t_c + alpha * I**2 - beta * (t_c - T_AMBIENT_C)
+        tod.append(hr); cur.append(I); soc_t.append(soc); tc_t.append(t_c)
+        if soc >= SOC_TARGET:
+            done = True
+    return np.array(tod), np.array(cur), np.array(soc_t), np.array(tc_t)
+
+def analytical_policies():
+    def const(amp):
+        def fn(k, soc, t, hr, done, st):
+            return (0.0 if done else amp), done, st
+        return fn
+
+    def cccv(k, soc, t, hr, done, st):
+        if soc < 0.80:
+            return I_PACK_MAX, done, st
+        st.setdefault("cv_start", k)
+        I = I_PACK_MAX * np.exp(-0.003 * (k - st["cv_start"]) * DT)
+        return max(I, 0.0), done, st
+
+    def rule(k, soc, t, hr, done, st):
+        if done:
+            return 0.0, done, st
+        I = st.get("I", I_PACK_MAX)
+        if t > T_WARN_C:
+            I = max(I - 2.0, 60.0)
+        elif t < T_WARN_C - 1.5:
+            I = min(I + 1.0, I_PACK_MAX)
+        st["I"] = I
+        return I, done, st
+
+    def drl_b(k, soc, t, hr, done, st):
+        if done:
+            return 0.0, done, st
+        margin = T_MAX_C - t
+        urgency = SOC_TARGET - soc
+        if margin > 4.0:
+            I = I_PACK_MAX * min(1.0, 0.85 + urgency * 0.5)
+        elif margin > 2.0:
+            I = I_PACK_MAX * 0.70
+        else:
+            I = I_PACK_MAX * 0.50
+        return np.clip(I, 0, I_PACK_MAX), done, st
+
+    return {
+        "DRL (Stage B)":  _simulate("DRL", drl_b),
+        "const 200A":     _simulate("200A", const(200.0)),
+        "const 100A":     _simulate("100A", const(100.0)),
+        "CC-CV":          _simulate("CCCV", cccv),
+        "rule-based":     _simulate("rule", rule),
+    }
+
+# =============================================================
+# PLOT
+# =============================================================
+COLORS = {
+    "DRL (Stage B)": "#c0392b",
+    "const 200A":    "#1565c0",
+    "const 100A":    "#2e7d32",
+    "CC-CV":         "#6a1b9a",
+    "rule-based":    "#e65100",
+}
+STYLES = {
+    "DRL (Stage B)": (2.4, "-"),
+    "const 200A":    (1.6, "--"),
+    "const 100A":    (1.6, "--"),
+    "CC-CV":         (1.6, "-."),
+    "rule-based":    (1.6, ":"),
+}
+
+def shade_tariff(ax, tod_arr):
+    for h_start, h_end, rate, color in TARIFF_BANDS:
+        mask = ((tod_arr % 24 >= h_start) & (tod_arr % 24 < h_end))
+        in_b = False; seg_s = None
+        for i, m in enumerate(mask):
+            if m and not in_b:
+                seg_s = tod_arr[i]; in_b = True
+            elif not m and in_b:
+                ax.axvspan(seg_s, tod_arr[i-1], color=color, alpha=0.5, zorder=0)
+                in_b = False
+        if in_b:
+            ax.axvspan(seg_s, tod_arr[-1], color=color, alpha=0.5, zorder=0)
+
+def make_xticks(tod):
+    t0, t1 = tod[0], tod[-1]
+    ticks = np.arange(np.ceil(t0 * 2) / 2, t1 + 0.01, 0.5)
+    labels = [f"{int(t%24):02d}:{int((t%1)*60):02d}" for t in ticks]
+    return ticks, labels
+
+def plot_all(policies, out, real_data=False):
+    ref_tod = max([v[0] for v in policies.values()], key=len)
+
+    fig, axes = plt.subplots(3, 1, figsize=(13, 11), sharex=True,
+                             gridspec_kw={"height_ratios": [3, 2, 1.5], "hspace": 0.08})
+
+    # ---- Panel 1: Charging current ----
+    ax = axes[0]
+    for name, (tod, cur, soc, tc) in policies.items():
+        lw, ls = STYLES[name]
+        ax.plot(tod, cur, color=COLORS[name], lw=lw, ls=ls, label=name, zorder=3)
+    shade_tariff(ax, ref_tod)
+    ax.axhline(I_PACK_MAX, color="red", lw=0.8, ls=":", alpha=0.5, label="I_max 200A")
+    ax.set_ylabel("Pack charging current (A)", fontsize=11)
+    ax.set_ylim(-5, 220)
+    ax.legend(loc="upper right", fontsize=9, framealpha=0.9)
+    source_tag = "real simulator data" if real_data else "analytical approximation"
+    ax.set_title(
+        f"Charging current vs Time-of-Day — all policies  [{source_tag}]\n"
+        f"43°C ambient | soc_init={SOC_INIT} | target SOC={SOC_TARGET}",
+        fontsize=11)
+    ax.grid(axis="y", alpha=0.3, zorder=1)
+
+    # ---- Panel 2: Core temperature ----
+    ax = axes[1]
+    for name, (tod, cur, soc, tc) in policies.items():
+        lw, ls = STYLES[name]
+        ax.plot(tod, tc, color=COLORS[name], lw=lw, ls=ls, zorder=3)
+    shade_tariff(ax, ref_tod)
+    ax.axhline(T_MAX_C,  color="red",    lw=1.0, ls="--", label=f"Hard limit {T_MAX_C}°C")
+    ax.axhline(T_WARN_C, color="orange", lw=0.8, ls=":",  label=f"Warn {T_WARN_C}°C")
+    ax.set_ylabel("Core temperature (°C)", fontsize=11)
+    ax.legend(loc="upper right", fontsize=8, framealpha=0.9)
+    ax.grid(axis="y", alpha=0.3, zorder=1)
+
+    # ---- Panel 3: KSERC tariff ----
+    ax = axes[2]
+    tariff_vals = np.array([tariff_at(h) for h in ref_tod])
+    ax.step(ref_tod, tariff_vals, where="post", color="#37474f", lw=2.0, zorder=3)
+    shade_tariff(ax, ref_tod)
+    ax.set_ylabel("KSERC tariff (Rs/kWh)", fontsize=11)
+    ax.set_xlabel("Time of day (HH:MM)", fontsize=11)
+    ax.set_ylim(3.0, 10.5)
+    ax.grid(axis="y", alpha=0.3, zorder=1)
+    legend_patches = [
+        mpatches.Patch(color="#e8f5e9", alpha=0.9, label="Off-peak  4.50 Rs/kWh  (22:00–06:00)"),
+        mpatches.Patch(color="#fff9c4", alpha=0.9, label="Normal    6.50 Rs/kWh  (06:00–18:00)"),
+        mpatches.Patch(color="#ffebee", alpha=0.9, label="Peak      9.30 Rs/kWh  (18:00–22:00)"),
+    ]
+    axes[2].legend(handles=legend_patches, loc="upper right", fontsize=8, framealpha=0.9)
+
+    ticks, labels = make_xticks(ref_tod)
+    axes[2].set_xticks(ticks)
+    axes[2].set_xticklabels(labels, rotation=45, ha="right", fontsize=8)
+
+    # Stage C annotation
+    axes[0].annotate(
+        "← DRL Stage C will target\noff-peak window here\n(4.50 Rs/kWh)",
+        xy=(23.3, 185), xytext=(22.1, 155), fontsize=7.5, color="#c0392b",
+        arrowprops=dict(arrowstyle="->", color="#c0392b", lw=1.2),
+        bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="#c0392b", alpha=0.85)
+    )
+
+    fig.savefig(out, dpi=140, bbox_inches="tight")
+    print(f"wrote {out}")
+    plt.close(fig)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--real-data", type=str, default=None, metavar="DIR",
+                    help="Directory containing traj_<policy>.csv files from "
+                         "evaluate.py --save-traj. If omitted, uses analytical models.")
+    ap.add_argument("--out", type=str, default="current_vs_tod.png")
+    args = ap.parse_args()
+
+    if args.real_data:
+        print(f"Loading real trajectory data from {args.real_data}/")
+        real = load_real_data(args.real_data)
+        # fill any missing policies with analytical fallback
+        fallback = analytical_policies()
+        policies = {**fallback, **real}   # real overrides analytical where available
+        plot_all(policies, args.out, real_data=bool(real))
+    else:
+        print("No --real-data given. Using analytical approximations.")
+        print("For real plots, run:")
+        print("  python evaluate.py --model <model> --episode-steps 1200 "
+              "--soc-init 0.50 --ambient-tier 43 --episodes 20 --save-traj trajectories/")
+        print("  python plot_current_vs_tod.py --real-data trajectories/")
+        policies = analytical_policies()
+        plot_all(policies, args.out, real_data=False)
+
+
+if __name__ == "__main__":
+    main()
